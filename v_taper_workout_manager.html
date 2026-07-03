@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V-Taper Workout Manager</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <!-- Babel CDN to compile JSX in-browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        /* Custom scrollbar hiding helper */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+        .scrollbar-hide {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Highly responsive inline SVG Icons
+        const CheckIcon = ({ className }) => (
+          <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        );
+
+        const FlameIcon = ({ className }) => (
+          <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z" />
+          </svg>
+        );
+
+        const ChartIcon = ({ className }) => (
+          <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+          </svg>
+        );
+
+        const CalendarIcon = ({ className }) => (
+          <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        );
+
+        const TrophyIcon = ({ className }) => (
+          <svg xmlns="http://www.w3.org/2000/svg" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5a2 2 0 10-2 2h2zm-2 4h4M5 10a4 4 0 014-4H9a4 4 0 014 4v3a4 4 0 01-4 4H9a4 4 0 01-4-4v-3z" />
+          </svg>
+        );
+
+        // Customized schedule structured for a tall (6ft) and lean (56kg) hardgainer
+        const scheduleData = {
+          Monday: {
+            title: "Upper Body (Width & Biceps)",
+            type: "workout",
+            exercises: [
+              { id: "m1", name: "Pull-Ups or Chin-Ups", sets: "4 sets × Max reps", desc: "Builds lats for that wide V-Shape. Do negative pull-ups if needed." },
+              { id: "m2", name: "Pike Push-Ups", sets: "3 sets × 8–12 reps", desc: "Targets shoulders (delts) to broaden your frame." },
+              { id: "m3", name: "Inverted Table/Backpack Rows", sets: "3 sets × 10–12 reps", desc: "Builds thick back muscles for horizontal size." },
+              { id: "m4", name: "Doorframe/Backpack Bicep Curls", sets: "4 sets × 12–15 reps", desc: "Keep elbows locked close, squeeze hard at the top." }
+            ]
+          },
+          Tuesday: {
+            title: "Lower Body & Core",
+            type: "workout",
+            exercises: [
+              { id: "t1", name: "Bulgarian Split Squats", sets: "3 sets × 10–12 reps/leg", desc: "Elevate your back foot on a bed or chair. Promotes general growth hormone release." },
+              { id: "t2", name: "Glute Bridges", sets: "3 sets × 15 reps", desc: "Squeeze glutes at peak. Keeps core/hips strong." },
+              { id: "t3", name: "Reverse Crunches", sets: "3 sets × 12–15 reps", desc: "Keeps waist extremely tight and narrow to exaggerate the V-Taper width." }
+            ]
+          },
+          Wednesday: { 
+            title: "Rest & Massive Recovery Feed", 
+            type: "rest",
+            message: "Rest day! Muscles grow when you rest. Aim for 3000+ kcal today! Eggs, bananas, peanut butter, milk, and rice are your best friends."
+          },
+          Thursday: {
+            title: "Upper Body (Shoulders & Arms Focus)",
+            type: "workout",
+            exercises: [
+              { id: "th1", name: "Decline Push-Ups", sets: "3 sets × 10–12 reps", desc: "Feet elevated on bed. Builds upper chest to widen your look." },
+              { id: "th2", name: "Lateral Raises (Resistance Band or Backpack)", sets: "4 sets × 12–15 reps", desc: "CRITICAL exercise. Broadens side delts for instant shoulder width." },
+              { id: "th3", name: "Chin-Ups (Underhand grip)", sets: "3 sets × Max reps", desc: "Heavy mechanical load on biceps to increase peak." },
+              { id: "th4", name: "Diamond Push-Ups", sets: "3 sets × 10–12 reps", desc: "Targets triceps (which make up 60% of your arm size)." }
+            ]
+          },
+          Friday: {
+            title: "Lower Body & Core Stability",
+            type: "workout",
+            exercises: [
+              { id: "f1", name: "Bodyweight Squats (Slow Tempo)", sets: "4 sets × 15–20 reps", desc: "4 seconds down, 1 second up. Build dense lower-body mass." },
+              { id: "f2", name: "Plank Hold", sets: "3 sets × Max time", desc: "Keeps deep abdominal wall tight for a tiny waist look." }
+            ]
+          },
+          Saturday: { 
+            title: "Rest & Nutrition Prep", 
+            type: "rest",
+            message: "Take it easy today. Go over your groceries, make sure you have high-calorie snacks ready for next week."
+          },
+          Sunday: { 
+            title: "Rest & Weekly Measurement", 
+            type: "rest",
+            message: "Rest day. Prepare your mind for the upcoming week. Record your weight tomorrow morning on an empty stomach."
+          }
+        };
+
+        const daysOfWeek = Object.keys(scheduleData);
+        const totalExercisesPerWeek = Object.values(scheduleData).reduce((total, day) => {
+          return total + (day.exercises ? day.exercises.length : 0);
+        }, 0);
+
+        function VTaperWorkoutManager() {
+          const [activeWeek, setActiveWeek] = useState(1);
+          const [activeDay, setActiveDay] = useState("Monday");
+          const [completedExercises, setCompletedExercises] = useState({});
+          
+          const [weeklyWeights, setWeeklyWeights] = useState({
+            1: 56.0,
+            2: 56.3,
+            3: 56.7,
+            4: 57.2
+          });
+          
+          const [targetWeight] = useState(65);
+          const [showWeightModal, setShowWeightModal] = useState(false);
+          const [editWeightVal, setEditWeightVal] = useState("");
+          const [editWeightWeek, setEditWeightWeek] = useState(1);
+
+          useEffect(() => {
+            try {
+              const savedCompleted = localStorage.getItem('vTaperCompletedMonth');
+              const savedWeights = localStorage.getItem('vTaperWeeklyWeights');
+              const savedWeek = localStorage.getItem('vTaperActiveWeek');
+              
+              if (savedCompleted) {
+                setCompletedExercises(JSON.parse(savedCompleted));
+              }
+              if (savedWeights) {
+                setWeeklyWeights(JSON.parse(savedWeights));
+              }
+              if (savedWeek) {
+                setActiveWeek(parseInt(savedWeek, 10));
+              }
+            } catch (e) {
+              console.warn("Storage not available in this environment.");
+            }
+          }, []);
+
+          useEffect(() => {
+            try {
+              localStorage.setItem('vTaperCompletedMonth', JSON.stringify(completedExercises));
+              localStorage.setItem('vTaperWeeklyWeights', JSON.stringify(weeklyWeights));
+              localStorage.setItem('vTaperActiveWeek', activeWeek.toString());
+            } catch (e) {
+              // Ignore local storage sandbox limits
+            }
+          }, [completedExercises, weeklyWeights, activeWeek]);
+
+          const toggleExercise = (exerciseId) => {
+            const key = `w${activeWeek}_${activeDay}_${exerciseId}`;
+            setCompletedExercises(prev => ({
+              ...prev,
+              [key]: !prev[key]
+            }));
+          };
+
+          const getWeekProgress = (weekNum) => {
+            let completed = 0;
+            Object.keys(scheduleData).forEach(day => {
+              const exercises = scheduleData[day].exercises || [];
+              exercises.forEach(ex => {
+                const key = `w${weekNum}_${day}_${ex.id}`;
+                if (completedExercises[key]) {
+                  completed++;
+                }
+              });
+            });
+            return Math.round((completed / totalExercisesPerWeek) * 100) || 0;
+          };
+
+          const getMonthlyProgress = () => {
+            let completed = 0;
+            const totalExercisesMonth = totalExercisesPerWeek * 4;
+            for (let w = 1; w <= 4; w++) {
+              Object.keys(scheduleData).forEach(day => {
+                const exercises = scheduleData[day].exercises || [];
+                exercises.forEach(ex => {
+                  const key = `w${w}_${day}_${ex.id}`;
+                  if (completedExercises[key]) {
+                    completed++;
+                  }
+                });
+              });
+            }
+            return Math.round((completed / totalExercisesMonth) * 100) || 0;
+          };
+
+          const resetAllData = () => {
+            if (confirm("Are you sure you want to reset all 4 weeks of progress and weights? This cannot be undone.")) {
+              setCompletedExercises({});
+              setWeeklyWeights({
+                1: 56.0,
+                2: 56.0,
+                3: 56.0,
+                4: 56.0
+              });
+              setActiveWeek(1);
+              setActiveDay("Monday");
+            }
+          };
+
+          const handleOpenWeightModal = (weekNum) => {
+            setEditWeightWeek(weekNum);
+            setEditWeightVal(weeklyWeights[weekNum].toString());
+            setShowWeightModal(true);
+          };
+
+          const handleSaveWeight = () => {
+            const parsed = parseFloat(editWeightVal);
+            if (!isNaN(parsed) && parsed > 0) {
+              setWeeklyWeights(prev => ({
+                ...prev,
+                [editWeightWeek]: parsed
+              }));
+              setShowWeightModal(false);
+            }
+          };
+
+          const weightsArr = [weeklyWeights[1], weeklyWeights[2], weeklyWeights[3], weeklyWeights[4]];
+          const minW = Math.min(...weightsArr, 56.0) - 0.5;
+          const maxW = Math.max(...weightsArr, 60.0) + 0.5;
+          const range = maxW - minW;
+
+          const getSvgY = (weight) => {
+            return 90 - (((weight - minW) / range) * 80);
+          };
+
+          const points = [
+            `15,${getSvgY(weeklyWeights[1])}`,
+            `45,${getSvgY(weeklyWeights[2])}`,
+            `75,${getSvgY(weeklyWeights[3])}`,
+            `105,${getSvgY(weeklyWeights[4])}`
+          ].join(' ');
+
+          const currentDayData = scheduleData[activeDay];
+
+          return (
+            <div className="min-h-screen bg-slate-950 text-slate-100 font-sans p-4 sm:p-6 md:p-8">
+              <div className="max-w-4xl mx-auto space-y-6">
+                
+                <header className="bg-slate-900 rounded-2xl p-6 shadow-xl border border-slate-800">
+                  <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <FlameIcon className="w-8 h-8 text-emerald-400 animate-pulse" />
+                        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                          V-Taper Monthly Project
+                        </h1>
+                      </div>
+                      <p className="text-slate-400 mt-1 text-sm sm:text-base max-w-lg">
+                        Full 4-week home-workout tracking. Specially calibrated for hardgainers (6ft, 56kg baseline) targeting lat width, side shoulders, and massive biceps.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-4 bg-slate-950/80 border border-slate-800 p-4 rounded-xl w-full lg:w-auto">
+                      <div className="text-center flex-1 lg:flex-initial">
+                        <div className="text-2xl sm:text-3xl font-black text-emerald-400">{getMonthlyProgress()}%</div>
+                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Month Progress</div>
+                      </div>
+                      <div className="h-10 w-px bg-slate-800"></div>
+                      <div className="text-center flex-1 lg:flex-initial">
+                        <div className="text-2xl sm:text-3xl font-black text-white">{weeklyWeights[activeWeek]}kg</div>
+                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Week {activeWeek} Weight</div>
+                      </div>
+                      <div className="h-10 w-px bg-slate-800"></div>
+                      <div className="text-center flex-1 lg:flex-initial">
+                        <div className="text-2xl sm:text-3xl font-black text-slate-400">{targetWeight}kg</div>
+                        <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Goal Mass</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-4 border-t border-slate-800/60">
+                    <div className="flex justify-between text-xs font-bold mb-2">
+                      <span className="text-slate-400 uppercase tracking-widest flex items-center gap-1">
+                        <TrophyIcon className="w-4 h-4 text-emerald-500" />
+                        Overall program challenge completion
+                      </span>
+                      <span className="text-emerald-400">{getMonthlyProgress()}% Total</span>
+                    </div>
+                    <div className="w-full bg-slate-950 rounded-full h-3 overflow-hidden border border-slate-850">
+                      <div 
+                        className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full rounded-full transition-all duration-500 ease-out" 
+                        style={{ width: `${getMonthlyProgress()}%` }}
+                      ></div>
+                    </div>
+                  </div>
+                </header>
+
+                <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 md:col-span-2 flex flex-col justify-between">
+                    <div>
+                      <h3 className="text-base font-bold text-white mb-4 flex items-center gap-2">
+                        <CalendarIcon className="w-5 h-5 text-emerald-500" />
+                        Select & Track Week:
+                      </h3>
+                      <div className="grid grid-cols-4 gap-3">
+                        {[1, 2, 3, 4].map(wNum => {
+                          const isActive = activeWeek === wNum;
+                          const progress = getWeekProgress(wNum);
+                          
+                          return (
+                            <button
+                              key={wNum}
+                              onClick={() => setActiveWeek(wNum)}
+                              className={`relative p-3 rounded-xl border text-left transition-all duration-200 group overflow-hidden
+                                ${isActive 
+                                  ? 'bg-slate-800 border-emerald-500/70 shadow-lg shadow-emerald-500/5' 
+                                  : 'bg-slate-950/40 border-slate-800 hover:border-slate-700 hover:bg-slate-950/60'
+                                }`}
+                            >
+                              {isActive && <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-500"></div>}
+                              <span className={`block text-xs font-bold ${isActive ? 'text-emerald-400' : 'text-slate-500'}`}>
+                                WEEK {wNum}
+                              </span>
+                              <span className="block text-lg font-black text-white mt-1">
+                                {progress}%
+                              </span>
+                              <div className="w-full bg-slate-900 h-1.5 rounded-full mt-2 overflow-hidden">
+                                <div 
+                                  className="bg-emerald-500 h-full" 
+                                  style={{ width: `${progress}%` }}
+                                ></div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 pt-4 border-t border-slate-800/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                      <p className="text-xs text-slate-400">
+                        ⭐ <strong className="text-slate-200">Tip:</strong> Aim to complete at least 80% each week to trigger muscle hypertrophy.
+                      </p>
+                      <span className="text-xs font-semibold px-2.5 py-1 bg-emerald-500/10 text-emerald-400 rounded-full border border-emerald-500/20">
+                        Active Week: {activeWeek}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-900 rounded-2xl p-5 border border-slate-800 flex flex-col justify-between">
+                    <div>
+                      <div className="flex justify-between items-center mb-3">
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <ChartIcon className="w-5 h-5 text-emerald-500" />
+                          Monthly Weight Chart
+                        </h3>
+                        <span className="text-[10px] text-emerald-400 font-black tracking-wider uppercase bg-emerald-500/10 px-2 py-0.5 rounded">
+                          Goal: +9kg
+                        </span>
+                      </div>
+
+                      <div className="w-full h-24 bg-slate-950/60 border border-slate-800 rounded-xl relative p-2 overflow-hidden flex items-end">
+                        <svg className="w-full h-full" viewBox="0 0 120 100" preserveAspectRatio="none">
+                          <line x1="0" y1="30" x2="120" y2="30" stroke="#1e293b" strokeWidth="0.5" strokeDasharray="3" />
+                          <line x1="0" y1="60" x2="120" y2="60" stroke="#1e293b" strokeWidth="0.5" strokeDasharray="3" />
+                          <polyline
+                            fill="none"
+                            stroke="#10b981"
+                            strokeWidth="3"
+                            points={points}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                          <circle cx="15" cy={getSvgY(weeklyWeights[1])} r="3.5" fill="#34d399" className="cursor-pointer" />
+                          <circle cx="45" cy={getSvgY(weeklyWeights[2])} r="3.5" fill="#34d399" className="cursor-pointer" />
+                          <circle cx="75" cy={getSvgY(weeklyWeights[3])} r="3.5" fill="#34d399" className="cursor-pointer" />
+                          <circle cx="105" cy={getSvgY(weeklyWeights[4])} r="3.5" fill="#34d399" className="cursor-pointer" />
+                        </svg>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5 mt-3 text-center">
+                        {[1, 2, 3, 4].map(wNum => (
+                          <button 
+                            key={wNum}
+                            onClick={() => handleOpenWeightModal(wNum)}
+                            className={`p-1.5 rounded-lg border transition-all text-left flex flex-col justify-between
+                              ${activeWeek === wNum 
+                                ? 'bg-slate-800 border-slate-700' 
+                                : 'bg-slate-950/50 border-slate-900 hover:border-slate-800'
+                              }`}
+                          >
+                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight block">Wk {wNum}</span>
+                            <span className="text-xs font-black text-emerald-400 mt-0.5 block">{weeklyWeights[wNum]}kg</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-slate-500 italic mt-3 text-center">
+                      Click on any week button above to log weight.
+                    </p>
+                  </div>
+                </section>
+
+                <nav className="flex overflow-x-auto pb-2 gap-2 snap-x scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0">
+                  {daysOfWeek.map(day => {
+                    const isActive = activeDay === day;
+                    const isRest = scheduleData[day].type === 'rest';
+                    
+                    const dayExercises = scheduleData[day].exercises || [];
+                    const allDone = dayExercises.length > 0 && dayExercises.every(ex => {
+                      const key = `w${activeWeek}_${day}_${ex.id}`;
+                      return completedExercises[key];
+                    });
+
+                    return (
+                      <button
+                        key={day}
+                        onClick={() => setActiveDay(day)}
+                        className={`snap-start whitespace-nowrap px-5 py-3 rounded-xl font-semibold transition-all duration-200 flex items-center gap-2
+                          ${isActive 
+                            ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-500/20' 
+                            : 'bg-slate-900 text-slate-400 hover:bg-slate-800 hover:text-slate-200 border border-slate-800'
+                          }`}
+                      >
+                        {day}
+                        {allDone && <span className={`w-2.5 h-2.5 rounded-full ${isActive ? 'bg-slate-950' : 'bg-emerald-500'}`}></span>}
+                        {isRest && !isActive && <span className="w-2 h-2 rounded-full bg-slate-600"></span>}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                <main className="bg-slate-900 rounded-2xl p-4 sm:p-6 border border-slate-800 min-h-[380px] relative overflow-hidden">
+                  <div className="absolute top-0 right-0 text-slate-950 text-8xl font-black select-none pointer-events-none pr-6 pt-2">
+                    W{activeWeek}
+                  </div>
+
+                  <div className="mb-6 border-b border-slate-800 pb-4 relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-bold text-white">{currentDayData.title}</h2>
+                      <p className="text-emerald-400 text-xs mt-1 uppercase tracking-widest font-black">
+                        {currentDayData.type === 'workout' ? 'Muscle Hypertrophy Focus' : 'Recovery & Growth Focus'}
+                      </p>
+                    </div>
+                    <div className="text-xs text-slate-400 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-850 self-start">
+                      Week {activeWeek} Schedule
+                    </div>
+                  </div>
+
+                  {currentDayData.type === 'workout' ? (
+                    <div className="space-y-4 relative z-10">
+                      {currentDayData.exercises.map((exercise) => {
+                        const completionKey = `w${activeWeek}_${activeDay}_${exercise.id}`;
+                        const isDone = completedExercises[completionKey] || false;
+                        
+                        return (
+                          <div 
+                            key={exercise.id}
+                            onClick={() => toggleExercise(exercise.id)}
+                            className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 flex items-start sm:items-center gap-4 group
+                              ${isDone 
+                                ? 'bg-emerald-500/5 border-emerald-500/50' 
+                                : 'bg-slate-800/60 border-transparent hover:border-slate-700 hover:bg-slate-800'
+                              }`}
+                          >
+                            <div className={`mt-1 sm:mt-0 flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all duration-150
+                              ${isDone ? 'bg-emerald-500 border-emerald-500 text-slate-950 scale-105' : 'border-slate-600 text-transparent group-hover:border-emerald-400'}
+                            `}>
+                              <CheckIcon className="w-3.5 h-3.5" />
+                            </div>
+                            
+                            <div className="flex-1">
+                              <h3 className={`text-base sm:text-lg font-bold transition-colors ${isDone ? 'text-emerald-400/90' : 'text-slate-100'}`}>
+                                {exercise.name}
+                              </h3>
+                              <div className="flex flex-col md:flex-row md:items-center gap-1 md:gap-3 mt-1">
+                                <span className="text-slate-300 font-bold text-[11px] uppercase tracking-wide bg-slate-950 px-2 py-0.5 rounded border border-slate-800 self-start">
+                                  {exercise.sets}
+                                </span>
+                                <span className="text-slate-400 text-xs sm:text-sm">{exercise.desc}</span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center text-center py-12 px-4 relative z-10">
+                      <div className="w-16 h-16 bg-slate-950/60 border border-slate-800 rounded-2xl flex items-center justify-center mb-5 shadow-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                      </div>
+                      <h3 className="text-xl font-bold text-white mb-2">Rest Day: Fuel the Engine</h3>
+                      <p className="text-slate-400 max-w-md text-sm sm:text-base mb-6 leading-relaxed">
+                        {currentDayData.message}
+                      </p>
+                      
+                      <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-850 max-w-lg text-left">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">Recommended Caloric Bomb (500+ Calories):</h4>
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          Blend 1 large banana, 2 tablespoons of peanut butter, 1 cup of whole milk, and 1/2 cup of rolled oats. This simple shake triggers weight gain for lean metabolisms.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </main>
+                
+                <div className="flex justify-between items-center px-2">
+                  <p className="text-[11px] text-slate-500">
+                    Progress is automatically saved to local storage on this device.
+                  </p>
+                  <button 
+                    onClick={resetAllData}
+                    className="text-slate-500 hover:text-rose-400 text-xs font-semibold transition-colors px-4 py-2 hover:bg-rose-950/10 rounded-lg border border-transparent hover:border-rose-950/25"
+                  >
+                    Reset Entire Month
+                  </button>
+                </div>
+
+              </div>
+
+              {showWeightModal && (
+                <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
+                    <div>
+                      <h3 className="text-lg font-bold text-white">Log Weight (Week {editWeightWeek})</h3>
+                      <p className="text-xs text-slate-400 mt-1">
+                        Updating your weight for this milestone week. Consistency is key for bulk tracking!
+                      </p>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <label className="text-xs text-slate-400 font-bold uppercase tracking-wide">Weight in kg:</label>
+                      <input 
+                        type="number" 
+                        value={editWeightVal}
+                        onChange={(e) => setEditWeightVal(e.target.value)}
+                        placeholder="56.0"
+                        step="0.1"
+                        className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 focus:outline-none rounded-xl p-3 text-emerald-400 font-bold text-lg"
+                      />
+                    </div>
+
+                    <div className="flex gap-3 pt-2">
+                      <button 
+                        onClick={() => setShowWeightModal(false)}
+                        className="flex-1 bg-slate-800 hover:bg-slate-750 text-slate-300 font-bold p-3 rounded-xl transition text-sm"
+                      >
+                        Cancel
+                      </button>
+                      <button 
+                        onClick={handleSaveWeight}
+                        className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold p-3 rounded-xl transition text-sm shadow-lg shadow-emerald-500/10"
+                      >
+                        Save Weight
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<VTaperWorkoutManager />);
+    </script>
+</body>
+</html>
